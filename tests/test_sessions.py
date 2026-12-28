@@ -76,6 +76,33 @@ async def test_secure_cookie_session_interface_save_session_no_modification() ->
     assert response.headers.get("Set-Cookie") is None
 
 
+async def test_response_without_session_access_has_no_vary_cookie() -> None:
+    app = Quart(__name__)
+    app.secret_key = "not-secret"
+
+    @app.get("/")
+    async def index() -> str:
+        return "this view never touches the session"
+
+    response = await app.test_client().get("/")
+    assert "Vary" not in response.headers
+
+
+async def test_response_with_session_access_has_vary_cookie() -> None:
+    from quart import session
+
+    app = Quart(__name__)
+    app.secret_key = "not-secret"
+
+    @app.get("/")
+    async def index() -> str:
+        session["value"] = 1
+        return "accessed"
+
+    response = await app.test_client().get("/")
+    assert "Cookie" in response.headers.get("Vary", "")
+
+
 async def test_secure_cookie_session_interface_save_session_no_access() -> None:
     session = SecureCookieSession()
     session["something"] = "else"
